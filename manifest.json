@@ -1,0 +1,16 @@
+{
+  "name": "长兴隐患录入",
+  "short_name": "隐患录入",
+  "description": "现场隐患离线拍照录入与数据包导出工具（纯本地存储）",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f1f5f9",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "./icon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    }
+  ]
+}
