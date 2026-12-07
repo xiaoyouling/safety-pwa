@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="隐患录入" />
+<meta name="theme-color" content="#0f172a" />
+<link rel="manifest" href="./manifest.json" />
+<link rel="apple-touch-icon" href="./icon.png" />
+<title>现场隐患录入（离线版）</title>
+<style>
+  :root {
+    --bg: #f1f5f9; --card: #ffffff; --border: #dce1ea;
+    --primary: #2563eb; --danger: #dc2626; --success: #16a34a;
+    --text: #0f172a; --muted: #64748b;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg); color: var(--text); font-size: 15px; padding-bottom: 84px;
+  }
+  header {
+    background: #0f172a; color: #fff; padding: 12px 14px; position: sticky; top: 0; z-index: 40;
+    box-shadow: 0 2px 10px rgba(0,0,0,.18);
+  }
+  .h-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .h-title { font-weight: 700; font-size: 16px; }
+  .h-btn {
+    background: rgba(255,255,255,.15); color: #fde68a; border: 1px solid rgba(253,230,138,.4);
+    font-size: 12px; padding: 4px 10px; border-radius: 14px; font-weight: 700; cursor: pointer;
+  }
+  .h-sub { font-size: 11.5px; color: #94a3b8; margin-top: 4px; }
+
+  .tabs {
+    display: grid; grid-template-columns: 1fr 1fr; background: #fff;
+    border-bottom: 1px solid var(--border); position: sticky; top: 64px; z-index: 35;
+  }
+  .tab {
+    text-align: center; padding: 11px 8px; font-weight: 700; font-size: 14.5px; color: var(--muted);
+    border-bottom: 3px solid transparent; cursor: pointer;
+  }
+  .tab.active { color: var(--primary); border-bottom-color: var(--primary); background: #eff6ff; }
+
+  .wrap { padding: 12px; max-width: 640px; margin: 0 auto; }
+  .roster-banner {
+    background: #fffbeb; border: 1.5px solid #f59e0b; color: #92400e;
+    border-radius: 10px; padding: 12px; margin-bottom: 12px; font-size: 13.5px; line-height: 1.55;
+  }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.04);
+  }
+  .card.editing { border: 2px solid #f59e0b; background: #fffdf5; }
+
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  .seg button {
+    padding: 10px 6px; border-radius: 8px; border: 1.5px solid var(--border);
+    background: #f8fafc; color: var(--muted); font-size: 13.5px; font-weight: 700; cursor: pointer;
+  }
+  .seg button.act-pen { background: #fef2f2; border-color: var(--danger); color: var(--danger); }
+  .seg button.act-rew { background: #f0fdf4; border-color: var(--success); color: var(--success); }
+
+  .field { margin-bottom: 11px; position: relative; }
+  .field label { display: block; font-size: 12.5px; font-weight: 700; color: #334155; margin-bottom: 5px; }
+  input, select, textarea {
+    width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: 10px 11px;
+    font-size: 15px; font-family: inherit; background: #fff; color: var(--text); outline: none;
+  }
+  .primary-box { background: #eff6ff; border: 2px solid var(--primary); font-weight: 600; }
+  .primary-box:focus { background: #fff; box-shadow: 0 0 0 3px rgba(37,99,235,.18); }
+  .auto-box { background: #f8fafc; font-size: 14px; padding: 8px 10px; }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .dd {
+    position: absolute; left: 0; right: 0; top: 100%; background: #fff; z-index: 50;
+    border: 1.5px solid #64748b; border-radius: 10px; max-height: 280px; overflow-y: auto;
+    box-shadow: 0 12px 28px rgba(0,0,0,.2); display: none; margin-top: 3px;
+  }
+  .dd.open { display: block; }
+  .dd-item { padding: 10px 11px; border-bottom: 1px solid #f1f5f9; font-size: 13.5px; cursor: pointer; }
+  .dd-item:active { background: #eff6ff; }
+  .tag { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 700; margin-right: 4px; }
+  .t-blue { background: #dbeafe; color: #1e40af; }
+  .t-green { background: #dcfce7; color: #166534; }
+  .t-red { background: #fee2e2; color: #b91c1c; }
+  .t-amber { background: #fef3c7; color: #92400e; }
+  .t-purple { background: #ede9fe; color: #5b21b6; }
+
+  .left-warn {
+    display: none; background: #fef2f2; border: 1.5px solid #fca5a5; color: #991b1b;
+    padding: 9px 11px; border-radius: 8px; font-size: 13px; font-weight: 700; margin-bottom: 10px;
+  }
+  .left-warn.show { display: block; }
+
+  .photo-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+  .photo-btn {
+    padding: 12px 8px; border-radius: 9px; border: 2px dashed #93c5fd; background: #eff6ff;
+    color: #1d4ed8; font-weight: 700; font-size: 14px; text-align: center; cursor: pointer;
+  }
+  .thumbs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .thumbs.single { grid-template-columns: 1fr; }
+  .thumb { position: relative; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); background: #f8fafc; }
+  .thumb img { width: 100%; height: 120px; object-fit: contain; display: block; }
+  .thumbs.single .thumb img { height: auto; max-height: 240px; }
+  .thumb button {
+    position: absolute; top: 5px; right: 5px; width: 26px; height: 26px; border-radius: 50%;
+    border: none; background: rgba(0,0,0,.72); color: #fff; font-size: 16px; line-height: 1;
+  }
+
+  .btn-main {
+    width: 100%; padding: 13px; border: none; border-radius: 10px; font-size: 16px;
+    font-weight: 700; color: #fff; background: var(--primary); cursor: pointer;
+  }
+  .btn-main.edit { background: #d97706; }
+  .btn-green { background: var(--success); }
+  .btn-out {
+    background: #fff; color: var(--text); border: 1px solid var(--border);
+    padding: 8px 12px; border-radius: 8px; font-weight: 600; font-size: 13px; cursor: pointer;
+  }
+  .btn-red { color: var(--danger); border-color: #fecaca; background: #fef2f2; }
+
+  .rec-item {
+    background: #fff; border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px; margin-bottom: 10px; border-left: 4px solid var(--danger);
+  }
+  .rec-item.rew { border-left-color: var(--success); }
+  .rec-pics { display: flex; gap: 6px; margin: 7px 0; overflow-x: auto; }
+  .rec-pics img { width: 88px; height: 68px; object-fit: cover; border-radius: 5px; border: 1px solid var(--border); }
+
+  .bottom-bar {
+    position: fixed; bottom: 0; left: 0; right: 0; background: #fff;
+    border-top: 1px solid var(--border); padding: 10px 14px; z-index: 45;
+    display: flex; gap: 8px; max-width: 640px; margin: 0 auto;
+    box-shadow: 0 -4px 14px rgba(0,0,0,.06);
+  }
+  .toast {
+    position: fixed; top: 76px; left: 50%; transform: translateX(-50%);
+    background: rgba(15,23,42,.92); color: #fff; padding: 9px 16px; border-radius: 20px;
+    font-size: 13.5px; z-index: 100; display: none; max-width: 90vw; text-align: center;
+  }
+  .toast.show { display: block; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="h-top">
+    <div class="h-title">📋 现场隐患录入（离线版）</div>
+    <button class="h-btn" onclick="document.getElementById('rosterFileInput').click()">📂 导入/更新花名册</button>
+    <input type="file" id="rosterFileInput" accept=".json,application/json" style="display:none" onchange="onImportRoster(this.files[0])" />
+  </div>
+  <div class="h-sub" id="rosterInfo">尚未导入花名册（所有数据仅存本机手机，不上传网络）</div>
+</header>
+
+<div class="tabs">
+  <div id="tabEntry" class="tab active" onclick="switchTab('entry')">✏ 录入新隐患</div>
+  <div id="tabList" class="tab" onclick="switchTab('list')">📂 已录清单（<span id="cntBadge">0</span>）</div>
+</div>
+
+<!-- TAB 1: ENTRY -->
+<div id="viewEntry" class="wrap">
+  <div id="rosterBanner" class="roster-banner" style="display:none;">
+    <strong>👋 首次使用提示：</strong><br/>
+    本页面为纯本地空壳（不含任何内部名单）。请点右上角 <strong>「📂 导入/更新花名册」</strong>，选择群里发的 <code>手机花名册_X.X.json</code> 导入一次，即可全程离线自动查人！<br/>
+    <span style="font-size:12px;">💡 苹果点底部“分享 → 添加到主屏幕”，安卓点菜单“添加到桌面”，以后断网也能一键打开。</span>
+  </div>
+
+  <div id="entryCard" class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <strong id="formHead" style="font-size:15px;">录入新隐患</strong>
+      <button class="btn-out" id="btnReset" onclick="resetForm()">清空重置</button>
+    </div>
+
+    <div class="seg">
+      <button id="btnPen" class="act-pen" onclick="setKind('penalty')">🔴 隐患 / 违章</button>
+      <button id="btnRew" onclick="setKind('reward')">🟢 奖励 / 表扬</button>
+    </div>
+
+    <div class="field">
+      <label>1. 现场照片（1～4张，自动压缩）</label>
+      <div class="photo-btns">
+        <div class="photo-btn" onclick="document.getElementById('camInput').click()">📷 立即拍照</div>
+        <div class="photo-btn" onclick="document.getElementById('galInput').click()">🖼 从相册选图</div>
+      </div>
+      <input type="file" id="camInput" accept="image/*" capture="environment" style="display:none" onchange="onPickPhotos(this.files)" />
+      <input type="file" id="galInput" accept="image/*" multiple style="display:none" onchange="onPickPhotos(this.files)" />
+      <div id="thumbBox" class="thumbs"></div>
+    </div>
+
+    <div class="field">
+      <label style="color:#1d4ed8;">2. 🔍 请输入（工号 / 姓名 / 分包商2字 / 车间名）</label>
+      <input id="qInput" class="primary-box" placeholder="如：工号 / 张三 / 振迅 / 冷加工" oninput="onSearch(this.value)" autocomplete="off" />
+      <div id="ddBox" class="dd"></div>
+    </div>
+
+    <div id="leftWarn" class="left-warn"></div>
+
+    <div class="grid2">
+      <div class="field"><label>一级部门</label><input id="fDept" class="auto-box" placeholder="自动带出" oninput="rebuild()" /></div>
+      <div class="field"><label>二级车间 / 室</label><input id="fWs" class="auto-box" placeholder="自动带出" oninput="onWsChange()" /></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>责任干部</label><input id="fLdr" class="auto-box" placeholder="自动带出" /></div>
+      <div class="field"><label>检查日期</label><input id="fDate" class="auto-box" oninput="rebuild()" /></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>分包单位</label><input id="fSub" class="auto-box" placeholder="无违章人/本工留空" oninput="rebuild()" /></div>
+      <div class="field"><label>法人 / 负责人</label><input id="fLegal" class="auto-box" placeholder="自动带出" oninput="rebuild()" /></div>
+    </div>
+    <div id="personRow" class="grid2">
+      <div class="field"><label>姓名</label><input id="fName" class="auto-box" placeholder="自动带出" oninput="rebuild()" /></div>
+      <div class="field"><label>工号 / 工种</label><input id="fNoJob" class="auto-box" placeholder="自动带出" readonly /></div>
+    </div>
+
+    <div class="field">
+      <label style="color:#1d4ed8;">3. 情况说明（建议用手机输入法语音转文字）</label>
+      <textarea id="fDesc" class="primary-box" rows="3" style="font-weight:400;" placeholder="直接说地点和隐患，如：在3号码头作业，安全帽帽带未扣" oninput="rebuild()"></textarea>
+    </div>
+
+    <div class="field">
+      <label>成文预览（可微调）</label>
+      <textarea id="fFull" class="auto-box" rows="3"></textarea>
+    </div>
+
+    <div class="field" style="margin-bottom:0;">
+      <label>填报人 / 汇总人（不需要显示在日期后可留空）</label>
+      <input id="fAuthor" placeholder="填一次自动记住，如不需要可留空" oninput="rebuild()" />
+    </div>
+  </div>
+</div>
+
+<!-- TAB 2: LIST & EXPORT -->
+<div id="viewList" class="wrap" style="display:none;">
+  <div class="card" style="background:#eff6ff; border-color:#bfdbfe; font-size:13px; color:#1e3a8a; line-height:1.6;">
+    <strong>回办公室合并步骤：</strong><br/>
+    点下方绿色「导出数据包 (.zip)」→ 微信发给汇总人或自己电脑 → 电脑端软件点「合并他人数据包」选中即可一键合入 Word！
+  </div>
+  <div id="listBox"></div>
+  <div style="text-align:center; margin-top:16px;">
+    <button class="btn-out btn-red" onclick="clearAllRecords()">🗑 清空已录清单（导出合并后再清）</button>
+  </div>
+</div>
+
+<div class="bottom-bar" id="barEntry">
+  <button id="btnSave" class="btn-main" onclick="saveItem()">💾 保存到已录清单</button>
+</div>
+<div class="bottom-bar" id="barList" style="display:none;">
+  <button class="btn-main btn-green" onclick="exportZip()">📦 导出数据包 (.zip) 发给电脑合并</button>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+// Register offline Service Worker for PWA
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+
+// ==================== IndexedDB (Records + Local Imported Roster) ====================
+const IDB_NAME = 'CX_PWA_Safety_v1';
+let idb = null;
+let DB_DATA = { generated_at: '', info: '', pool: [''], emps: [], subs: [], ws: [], leaders: {} };
+
+function openIDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = e => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains('records')) d.createObjectStore('records', { keyPath: 'uid' });
+      if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv', { keyPath: 'key' });
+    };
+    req.onsuccess = e => { idb = e.target.result; resolve(idb); };
+    req.onerror = e => reject(e);
+  });
+}
+function kvGet(key) {
+  return new Promise(resolve => {
+    const req = idb.transaction('kv', 'readonly').objectStore('kv').get(key);
+    req.onsuccess = () => resolve(req.result ? req.result.val : null);
+    req.onerror = () => resolve(null);
+  });
+}
+function kvSet(key, val) {
+  return new Promise(resolve => {
+    const tx = idb.transaction('kv', 'readwrite');
+    tx.objectStore('kv').put({ key, val });
+    tx.oncomplete = () => resolve();
+  });
+}
+function idbGetAll() {
+  return new Promise(resolve => {
+    const req = idb.transaction('records', 'readonly').objectStore('records').getAll();
+    req.onsuccess = () => resolve((req.result || []).sort((a,b) => (b.ts||0) - (a.ts||0)));
+    req.onerror = () => resolve([]);
+  });
+}
+function idbPut(obj) {
+  return new Promise(resolve => {
+    const tx = idb.transaction('records', 'readwrite');
+    tx.objectStore('records').put(obj);
+    tx.oncomplete = () => resolve();
+  });
+}
+function idbDel(uid) {
+  return new Promise(resolve => {
+    const tx = idb.transaction('records', 'readwrite');
+    tx.objectStore('records').delete(uid);
+    tx.oncomplete = () => resolve();
+  });
+}
+function idbClear() {
+  return new Promise(resolve => {
+    const tx = idb.transaction('records', 'readwrite');
+    tx.objectStore('records').clear();
+    tx.oncomplete = () => resolve();
+  });
+}
+
+let ST = {
+  kind: 'penalty', targetMode: 'person', empType: '分包商',
+  empNo: '', jobType: '', isLeft: 0, leaveDate: '',
+  images: [], editingUid: null, records: []
+};
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+async function init() {
+  const t = new Date();
+  document.getElementById('fDate').value = `${t.getMonth()+1}.${t.getDate()}`;
+  try { document.getElementById('fAuthor').value = localStorage.getItem('pwa_author') || ''; } catch {}
+  await openIDB();
+  const savedRoster = await kvGet('roster_cache');
+  if (savedRoster && savedRoster.emps && savedRoster.emps.length) {
+    DB_DATA = savedRoster;
+    renderRosterStatus();
+  } else {
+    document.getElementById('rosterBanner').style.display = 'block';
+  }
+  await refreshList();
+  document.addEventListener('click', e => {
+    if (!e.target.closest('.field')) document.getElementById('ddBox').classList.remove('open');
+  });
+}
+
+function renderRosterStatus() {
+  document.getElementById('rosterBanner').style.display = 'none';
+  document.getElementById('rosterInfo').textContent = `本地花名册（${DB_DATA.generated_at}）：${DB_DATA.info}`;
+}
+
+async function onImportRoster(file) {
+  if (!file) return;
+  toast('正在导入本地花名册...');
+  try {
+    const txt = await file.text();
+    const obj = JSON.parse(txt);
+    if (!obj.emps || !Array.isArray(obj.emps)) throw new Error('不是有效的花名册缓存文件');
+    DB_DATA = obj;
+    await kvSet('roster_cache', obj);
+    renderRosterStatus();
+    toast(`✅ 花名册导入成功！共 ${obj.emps.length} 人（已存本机，断网可用）`);
+  } catch (e) {
+    toast('导入失败：' + e.message);
+  } finally {
+    document.getElementById('rosterFileInput').value = '';
+  }
+}
+
+function switchTab(tab) {
+  document.getElementById('tabEntry').classList.toggle('active', tab === 'entry');
+  document.getElementById('tabList').classList.toggle('active', tab === 'list');
+  document.getElementById('viewEntry').style.display = tab === 'entry' ? 'block' : 'none';
+  document.getElementById('viewList').style.display = tab === 'list' ? 'block' : 'none';
+  document.getElementById('barEntry').style.display = tab === 'entry' ? 'flex' : 'none';
+  document.getElementById('barList').style.display = tab === 'list' ? 'flex' : 'none';
+  if (tab === 'list') refreshList();
+}
+
+function setKind(k) {
+  ST.kind = k;
+  document.getElementById('btnPen').className = k === 'penalty' ? 'act-pen' : '';
+  document.getElementById('btnRew').className = k === 'reward' ? 'act-rew' : '';
+  rebuild();
+}
+
+let sTimer = null;
+function onSearch(val) {
+  clearTimeout(sTimer);
+  const q = val.trim();
+  const dd = document.getElementById('ddBox');
+  if (!q) { dd.classList.remove('open'); return; }
+  sTimer = setTimeout(() => {
+    if (!DB_DATA.emps.length && !DB_DATA.subs.length) {
+      dd.innerHTML = `<div class="dd-item" style="color:#b45309;">请先点右上角「📂 导入/更新花名册」导入一次名单</div>`;
+      dd.classList.add('open'); return;
+    }
+    const out = [];
+    let subHit = 0;
+    for (const s of DB_DATA.subs) {
+      if (s[0].includes(q) || s[1].includes(q) || s[2].includes(q)) {
+        out.push({ type: 'sub', name: s[0], legal: s[2], dept: s[3], ws: s[4], ldr: s[5] });
+        if (++subHit >= 12) break;
+      }
+    }
+    let wsHit = 0;
+    for (const w of DB_DATA.ws) {
+      if (w[1].includes(q) || w[0].includes(q)) {
+        out.push({ type: 'ws', dept: w[0], ws: w[1], ldr: w[2] });
+        if (++wsHit >= 6) break;
+      }
+    }
+    const pool = DB_DATA.pool;
+    const empMatches = [];
+    for (const e of DB_DATA.emps) {
+      if (e[0].includes(q) || e[1].includes(q)) {
+        const score = (e[0] === q ? 0 : (e[1] === q ? 1 : 2)) * 10 + (e[8] ? 5 : 0);
+        empMatches.push({ score, e });
+        if (empMatches.length >= 60) break;
+      }
+    }
+    empMatches.sort((a,b) => a.score - b.score);
+    for (const m of empMatches.slice(0, 20)) {
+      const e = m.e;
+      const dep = pool[e[3]], ws = pool[e[4]];
+      const ldr = DB_DATA.leaders[ws] || DB_DATA.leaders[dep + ws] || '';
+      out.push({
+        type: 'emp', empNo: e[0], name: e[1], empType: pool[e[2]], dept: dep, ws: ws,
+        sub: pool[e[5]], legal: pool[e[6]], job: pool[e[7]], isLeft: e[8], leaveDate: e[9], ldr
+      });
+    }
+    if (!out.length) {
+      dd.innerHTML = `<div class="dd-item" style="color:#64748b;">未匹配到结果，可手动填写下方字段</div>`;
+      dd.classList.add('open'); return;
+    }
+    window._lastSearch = out;
+    dd.innerHTML = out.map((it, idx) => {
+      if (it.type === 'sub') {
+        return `<div class="dd-item" onclick="pickItem(${idx})">
+          <div><span class="tag t-amber">分包单位</span> <strong>${it.ws || '未分车间'} - ${it.name}</strong>${it.legal ? '（'+it.legal+'）' : ''}</div>
+          <div style="font-size:12px;color:#64748b;margin-top:2px;">${it.dept}${it.ldr ? ' | 责任干部：'+it.ldr : ''}</div>
+        </div>`;
+      }
+      if (it.type === 'ws') {
+        return `<div class="dd-item" onclick="pickItem(${idx})">
+          <div><span class="tag t-purple">车间/无违章人</span> <strong>${it.ws}</strong>（${it.dept}）</div>
+          <div style="font-size:12px;color:#64748b;margin-top:2px;">${it.ldr ? '责任干部：'+it.ldr : '自动带出部门'}</div>
+        </div>`;
+      }
+      const st = it.isLeft ? `<span class="tag t-red">已离职 ${it.leaveDate}</span>` : `<span class="tag t-green">在职</span>`;
+      const disp = it.isLeft ? `${it.name}（离职）` : it.name;
+      return `<div class="dd-item" onclick="pickItem(${idx})">
+        <div><span class="tag t-blue">${it.empType}</span>${st} <strong>${disp}</strong>（${it.empNo}） ${it.job}</div>
+        <div style="font-size:12px;color:#64748b;margin-top:2px;">${it.dept} / ${it.ws}${it.sub ? ' | '+it.sub : ''}</div>
+      </div>`;
+    }).join('');
+    dd.classList.add('open');
+  }, 120);
+}
+
+function pickItem(idx) {
+  const it = window._lastSearch[idx];
+  document.getElementById('ddBox').classList.remove('open');
+  const warn = document.getElementById('leftWarn');
+  warn.classList.remove('show');
+  ST.isLeft = 0; ST.leaveDate = '';
+  if (it.type === 'sub') {
+    ST.targetMode = 'company'; ST.empType = '分包商'; ST.empNo = ''; ST.jobType = '';
+    document.getElementById('qInput').value = `${it.ws} - ${it.name}`;
+    document.getElementById('fDept').value = it.dept; document.getElementById('fWs').value = it.ws;
+    document.getElementById('fLdr').value = it.ldr; document.getElementById('fSub').value = it.name;
+    document.getElementById('fLegal').value = it.legal; document.getElementById('fName').value = '';
+    document.getElementById('fNoJob').value = ''; document.getElementById('personRow').style.display = 'none';
+  } else if (it.type === 'ws') {
+    ST.targetMode = 'workshop'; ST.empType = '无人员'; ST.empNo = ''; ST.jobType = '';
+    document.getElementById('qInput').value = `${it.ws}（无违章人）`;
+    document.getElementById('fDept').value = it.dept; document.getElementById('fWs').value = it.ws;
+    document.getElementById('fLdr').value = it.ldr; document.getElementById('fSub').value = '';
+    document.getElementById('fLegal').value = ''; document.getElementById('fName').value = '';
+    document.getElementById('fNoJob').value = ''; document.getElementById('personRow').style.display = 'none';
+  } else {
+    ST.targetMode = 'person'; ST.empType = it.empType; ST.empNo = it.empNo; ST.jobType = it.job;
+    ST.isLeft = it.isLeft; ST.leaveDate = it.leaveDate;
+    const disp = it.isLeft ? `${it.name}（离职）` : it.name;
+    document.getElementById('qInput').value = `${it.empNo} ${disp}`;
+    document.getElementById('fDept').value = it.dept; document.getElementById('fWs').value = it.ws;
+    document.getElementById('fLdr').value = it.ldr; document.getElementById('fSub').value = it.sub;
+    document.getElementById('fLegal').value = it.legal; document.getElementById('fName').value = disp;
+    document.getElementById('fNoJob').value = `${it.empNo} / ${it.job || ''}`;
+    document.getElementById('personRow').style.display = 'grid';
+    if (it.isLeft) {
+      warn.textContent = `⚠ 注意：该人员已离职（离司日期：${it.leaveDate || '未知'}），已自动标注为 ${disp}`;
+      warn.classList.add('show');
+    }
+  }
+  rebuild();
+}
+
+function onWsChange() {
+  const ws = document.getElementById('fWs').value.trim();
+  const dep = document.getElementById('fDept').value.trim();
+  const ldr = DB_DATA.leaders[ws] || DB_DATA.leaders[dep + ws] || '';
+  if (ldr) document.getElementById('fLdr').value = ldr;
+  rebuild();
+}
+
+function rebuild() {
+  const ws = document.getElementById('fWs').value.trim();
+  const sub = document.getElementById('fSub').value.trim();
+  const legal = document.getElementById('fLegal').value.trim();
+  const name = document.getElementById('fName').value.trim();
+  const desc = document.getElementById('fDesc').value.trim();
+  const cdate = document.getElementById('fDate').value.trim();
+  const author = document.getElementById('fAuthor').value.trim();
+  const dateAuthor = [cdate, author].filter(Boolean).join(' ');
+  let who = '';
+  if (ST.targetMode === 'workshop') who = '';
+  else if (ST.targetMode === 'company') who = `${sub}${legal ? '（'+legal+'）' : ''}`;
+  else {
+    if (ST.empType === '分包商' && sub) who = `${sub}${legal ? '（'+legal+'）' : ''}${ST.jobType}${name}${ST.empNo ? '（'+ST.empNo+'）' : ''}`;
+    else if (ST.empType === '劳务组') who = `劳务组${ST.jobType}${name}${ST.empNo ? '（'+ST.empNo+'）' : ''}`;
+    else who = `${ST.jobType}${name}${ST.empNo ? '（'+ST.empNo+'）' : ''}`;
+  }
+  const prefix = ws ? `${ws}：` : '';
+  let main = `${prefix}${who}${desc}`;
+  if (main && !/[。！？]$/.test(main)) main += '。';
+  document.getElementById('fFull').value = main + dateAuthor;
+}
+
+function compressPhoto(file) {
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onerror = () => reject(new Error('读取失败'));
+    fr.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('图片解码失败'));
+      img.onload = () => {
+        const MAX = 1200;
+        let w = img.width, h = img.height;
+        if (Math.max(w, h) > MAX) { const r = MAX / Math.max(w, h); w = Math.round(w*r); h = Math.round(h*r); }
+        const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+        const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0,0,w,h); ctx.drawImage(img,0,0,w,h);
+        resolve({ name: `mob_${Date.now()}_${Math.random().toString(16).slice(2,7)}.jpg`, dataUrl: cv.toDataURL('image/jpeg', 0.82) });
+      };
+      img.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  });
+}
+
+async function onPickPhotos(files) {
+  for (const f of Array.from(files)) {
+    if (ST.images.length >= 4) { toast('单条最多 4 张照片'); break; }
+    try { ST.images.push(await compressPhoto(f)); renderThumbs(); } catch (e) { toast(e.message); }
+  }
+  document.getElementById('camInput').value = '';
+  document.getElementById('galInput').value = '';
+}
+function renderThumbs() {
+  const box = document.getElementById('thumbBox');
+  box.className = 'thumbs' + (ST.images.length === 1 ? ' single' : '');
+  box.innerHTML = ST.images.map((im, i) => `<div class="thumb"><img src="${im.dataUrl}" /><button onclick="removePic(${i})">×</button></div>`).join('');
+}
+function removePic(i) { ST.images.splice(i, 1); renderThumbs(); }
+
+async function saveItem() {
+  const full = document.getElementById('fFull').value.trim();
+  if (!full) { toast('请先填写情况说明'); return; }
+  const author = document.getElementById('fAuthor').value.trim();
+  try { localStorage.setItem('pwa_author', author); } catch {}
+  const uid = ST.editingUid || ('m' + Date.now() + Math.random().toString(16).slice(2,8));
+  await idbPut({
+    uid, ts: Date.now(), kind: ST.kind, check_date: document.getElementById('fDate').value.trim(),
+    dept: document.getElementById('fDept').value.trim() || '未分类', workshop: document.getElementById('fWs').value.trim(),
+    responsible_leader: document.getElementById('fLdr').value.trim(), target_mode: ST.targetMode,
+    emp_type: ST.empType, subcontractor: document.getElementById('fSub').value.trim(),
+    legal_rep: document.getElementById('fLegal').value.trim(), job_type: ST.jobType,
+    emp_no: ST.empNo, emp_name: document.getElementById('fName').value.trim(),
+    is_left: ST.isLeft, leave_date: ST.leaveDate, description: document.getElementById('fDesc').value.trim(),
+    full_text: full, images: ST.images, author, created_at: new Date().toISOString().slice(0, 19)
+  });
+  toast(ST.editingUid ? '✅ 修改已保存' : '✅ 已保存到本地清单');
+  resetForm();
+  await refreshList();
+}
+
+function resetForm() {
+  ST.editingUid = null; ST.images = []; ST.isLeft = 0; ST.leaveDate = '';
+  ST.targetMode = 'person'; ST.empType = '分包商'; ST.empNo = ''; ST.jobType = '';
+  document.getElementById('entryCard').classList.remove('editing');
+  document.getElementById('formHead').textContent = '录入新隐患';
+  document.getElementById('btnReset').textContent = '清空重置';
+  document.getElementById('btnSave').className = 'btn-main';
+  document.getElementById('btnSave').textContent = '💾 保存到已录清单';
+  document.getElementById('personRow').style.display = 'grid';
+  document.getElementById('leftWarn').classList.remove('show');
+  ['qInput','fDept','fWs','fLdr','fSub','fLegal','fName','fNoJob','fDesc','fFull'].forEach(id => document.getElementById(id).value = '');
+  renderThumbs();
+}
+
+function editItem(uid) {
+  const r = ST.records.find(x => x.uid === uid);
+  if (!r) return;
+  ST.editingUid = uid; ST.kind = r.kind || 'penalty'; ST.targetMode = r.target_mode || 'person';
+  ST.empType = r.emp_type || '分包商'; ST.empNo = r.emp_no || ''; ST.jobType = r.job_type || '';
+  ST.isLeft = r.is_left || 0; ST.leaveDate = r.leave_date || ''; ST.images = [...(r.images || [])];
+  setKind(ST.kind);
+  document.getElementById('entryCard').classList.add('editing');
+  document.getElementById('formHead').textContent = `✏ 正在编辑（${r.workshop || r.dept}）`;
+  document.getElementById('btnReset').textContent = '✕ 取消编辑';
+  document.getElementById('btnSave').className = 'btn-main edit';
+  document.getElementById('btnSave').textContent = '💾 保存修改';
+  document.getElementById('fDept').value = r.dept || ''; document.getElementById('fWs').value = r.workshop || '';
+  document.getElementById('fLdr').value = r.responsible_leader || ''; document.getElementById('fDate').value = r.check_date || '';
+  document.getElementById('fSub').value = r.subcontractor || ''; document.getElementById('fLegal').value = r.legal_rep || '';
+  document.getElementById('fName').value = r.emp_name || ''; document.getElementById('fNoJob').value = r.emp_no ? `${r.emp_no} / ${r.job_type||''}` : '';
+  document.getElementById('fDesc').value = r.description || ''; document.getElementById('fFull').value = r.full_text || '';
+  document.getElementById('personRow').style.display = ST.targetMode === 'person' ? 'grid' : 'none';
+  renderThumbs(); switchTab('entry'); window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+async function delItem(uid) {
+  if (!confirm('确定删除这条隐患记录？')) return;
+  await idbDel(uid); toast('已删除'); await refreshList();
+}
+async function clearAllRecords() {
+  if (!ST.records.length) return;
+  if (!confirm(`确定清空全部 ${ST.records.length} 条本地记录吗？请先确认已导出 .zip 发给电脑！`)) return;
+  await idbClear(); toast('已清空本地清单'); await refreshList();
+}
+
+async function refreshList() {
+  ST.records = await idbGetAll();
+  document.getElementById('cntBadge').textContent = ST.records.length;
+  const box = document.getElementById('listBox');
+  if (!ST.records.length) {
+    box.innerHTML = `<div style="text-align:center;padding:50px 10px;color:#94a3b8;">暂无已录记录，请切到「录入新隐患」开始拍照录入</div>`;
+    return;
+  }
+  box.innerHTML = ST.records.map((r, i) => `
+    <div class="rec-item ${r.kind==='reward' ? 'rew' : ''}">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+        <div><strong>${i+1}. ${r.dept}</strong> ${r.workshop ? '- '+r.workshop : ''} ${r.responsible_leader ? `<span class="tag t-blue">${r.responsible_leader}</span>` : ''}</div>
+        <div style="display:flex;gap:6px;">
+          <button class="btn-out" style="padding:4px 9px;font-size:12px;" onclick="editItem('${r.uid}')">编辑</button>
+          <button class="btn-out btn-red" style="padding:4px 9px;font-size:12px;" onclick="delItem('${r.uid}')">删除</button>
+        </div>
+      </div>
+      ${r.images && r.images.length ? `<div class="rec-pics">${r.images.map(im => `<img src="${im.dataUrl}" />`).join('')}</div>` : ''}
+      <div style="font-size:13.5px;line-height:1.55;color:#1e293b;">${r.full_text}</div>
+    </div>
+  `).join('');
+}
+
+// Pure-JS Offline ZIP Packager (100% compatible with PC packager.py!)
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); t[i] = c >>> 0; }
+  return t;
+})();
+function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_TABLE[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function makeZipBlob(files) {
+  const enc = new TextEncoder(), locals = [], centrals = []; let offset = 0;
+  for (const f of files) {
+    const nb = enc.encode(f.name), db = f.data, crc = crc32(db);
+    const lh = new Uint8Array(30 + nb.length), lv = new DataView(lh.buffer);
+    lv.setUint32(0, 0x04034b50, true); lv.setUint16(4, 20, true); lv.setUint16(6, 0x0800, true); lv.setUint16(8, 0, true);
+    lv.setUint32(14, crc, true); lv.setUint32(18, db.length, true); lv.setUint32(22, db.length, true); lv.setUint16(26, nb.length, true);
+    lh.set(nb, 30); locals.push(lh, db);
+    const ch = new Uint8Array(46 + nb.length), cv = new DataView(ch.buffer);
+    cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true); cv.setUint16(8, 0x0800, true); cv.setUint16(10, 0, true);
+    cv.setUint32(16, crc, true); cv.setUint32(20, db.length, true); cv.setUint32(24, db.length, true); cv.setUint16(28, nb.length, true); cv.setUint32(42, offset, true);
+    ch.set(nb, 46); centrals.push(ch); offset += lh.length + db.length;
+  }
+  const cdSize = centrals.reduce((s, a) => s + a.length, 0);
+  const eocd = new Uint8Array(22), ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, files.length, true); ev.setUint16(10, files.length, true); ev.setUint32(12, cdSize, true); ev.setUint32(16, offset, true);
+  return new Blob([...locals, ...centrals, eocd], { type: 'application/zip' });
+}
+function dataUrlToBytes(u) { const b = atob(u.split(',')[1]), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
+
+async function exportZip() {
+  if (!ST.records.length) { toast('还没有录入记录哦'); return; }
+  let savedAuthor = '';
+  try { savedAuthor = localStorage.getItem('pwa_author') || ''; } catch {}
+  const author = (document.getElementById('fAuthor').value.trim() || savedAuthor || '手机现场').trim();
+  const zipFiles = [], cleanRecs = [];
+  for (const r of ST.records) {
+    const imgNames = [];
+    for (const im of (r.images || [])) {
+      imgNames.push(im.name);
+      zipFiles.push({ name: `images/${im.name}`, data: dataUrlToBytes(im.dataUrl) });
+    }
+    cleanRecs.push({
+      uid: r.uid, kind: r.kind, check_date: r.check_date, dept: r.dept, workshop: r.workshop,
+      target_mode: r.target_mode, emp_type: r.emp_type, subcontractor: r.subcontractor,
+      legal_rep: r.legal_rep, job_type: r.job_type, emp_no: r.emp_no, emp_name: r.emp_name,
+      is_left: r.is_left, leave_date: r.leave_date, area: '', description: r.description,
+      category: '其他', reg_tier: 1, reg_citation: '', amount: 0, points: 0, treatment_text: '',
+      full_text: r.full_text, responsible_leader: r.responsible_leader, need_fine: 0,
+      images_json: JSON.stringify(imgNames), author: r.author || author, created_at: r.created_at
+    });
+  }
+  const meta = { schema_version: '1.0', exported_at: new Date().toISOString().slice(0,19), author, report_title: '手机现场录入', record_count: cleanRecs.length, records: cleanRecs };
+  zipFiles.unshift({ name: 'records.json', data: new TextEncoder().encode(JSON.stringify(meta, null, 2)) });
+  const blob = makeZipBlob(zipFiles);
+  const d = new Date();
+  const fname = `通报数据包_${author}_${d.getMonth()+1}.${d.getDate()}_${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}.zip`;
+
+  // Use native Web Share API on iOS Safari / Android Chrome if supported (1 tap to WeChat!)
+  try {
+    const fileObj = new File([blob], fname, { type: 'application/zip' });
+    if (navigator.canShare && navigator.canShare({ files: [fileObj] })) {
+      await navigator.share({ files: [fileObj], title: fname });
+      toast(`✅ 已调起分享：${fname}`);
+      return;
+    }
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+  }
+
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = fname;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  toast(`✅ 已导出 ${fname}（共 ${cleanRecs.length} 条），请在微信发给电脑合并！`);
+}
+
+init();
+</script>
+</body>
+</html>
